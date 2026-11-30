@@ -148,12 +148,21 @@ labels <- sprintf(
 
 # map settings
 tract_map <- leaflet() %>%
+  # 1. Define panes (higher zIndex = drawn on top)
   leaflet::addMapPane(name = "polygons", zIndex = 410) %>%
-  leaflet::addMapPane(name = "maplabels", zIndex = 500) %>% # higher zIndex rendered on top
-  leaflet::addProviderTiles("CartoDB.VoyagerNoLabels") %>%
-  leaflet::addProviderTiles("CartoDB.VoyagerOnlyLabels",
-                            options = leaflet::leafletOptions(pane = "maplabels"),
-                            group = "Labels") %>%
+  leaflet::addMapPane(name = "maplabels", zIndex = 500) %>%
+  
+  # 2. Base map
+  leaflet::addProviderTiles("Esri.WorldGrayCanvas") %>%
+  
+  # 3. Assign reference labels to the top pane
+  leaflet::addTiles(
+    urlTemplate = "https://services.arcgisonline.com/arcgis/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}",
+    options = tileOptions(
+      maxNativeZoom = 16,
+      maxZoom = 19,
+      detectRetina = FALSE)) %>%
+  
   addPolygons(data=data_tract,
               fillColor = psrc_palette(data_tract$variable_value), #tract_data_plus_zero
               stroke=FALSE, 
