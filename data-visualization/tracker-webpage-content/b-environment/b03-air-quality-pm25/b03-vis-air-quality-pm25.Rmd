@@ -134,30 +134,23 @@ labels <- sprintf(
         paste0("(",data_tract$county_name," County)"))) %>% 
   lapply(htmltools::HTML)
 
-# if the label required a prefix, for example a $, the code would look like this:
-# labels <- sprintf(
-#   "Census tract: <em>%s</em><br/><strong>%s</strong>", data_tract$geoid20, # the code in <> makes the geoid value italic
-#   paste("$",
-#         prettyNum((round(data_tract$variable_value, digits=-2)),
-#                   big.mark = ","))) %>%
-#   lapply(htmltools::HTML)
-
-# if the label required a suffix instead of a prefix, for example a %, the code would look like this:
-# labels <- sprintf(
-#   "Census tract: <em>%s</em><br/><strong>%s</strong>", data_tract$geoid20,
-#   paste(prettyNum((round(data_tract$variable_value, digits=2)), #the digits would probably be 2 for %
-#               big.mark = ","), #this wouldn't be necessary to include for %s    
-#         '%')) %>%
-#   lapply(htmltools::HTML)
-
 # map settings
 tract_map <- leaflet() %>%
+  # 1. Define panes (higher zIndex = drawn on top)
   leaflet::addMapPane(name = "polygons", zIndex = 410) %>%
-  leaflet::addMapPane(name = "maplabels", zIndex = 500) %>% # higher zIndex rendered on top
-  leaflet::addProviderTiles("CartoDB.VoyagerNoLabels") %>%
-  leaflet::addProviderTiles("CartoDB.VoyagerOnlyLabels",
-                            options = leaflet::leafletOptions(pane = "maplabels"),
-                            group = "Labels") %>%
+  leaflet::addMapPane(name = "maplabels", zIndex = 500) %>%
+  
+  # 2. Base map
+  leaflet::addProviderTiles("Esri.WorldGrayCanvas") %>%
+  
+  # 3. Assign reference labels to the top pane
+  leaflet::addTiles(
+    urlTemplate = "https://services.arcgisonline.com/arcgis/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}",
+    options = tileOptions(
+      maxNativeZoom = 16,
+      maxZoom = 19,
+      detectRetina = FALSE)) %>%
+  
   addPolygons(data=data_tract,
               fillColor = psrc_palette(data_tract$variable_value), #tract_data_plus_zero
               stroke=FALSE, 
