@@ -118,8 +118,6 @@ psrc_palette <- leaflet::colorNumeric(palette = psrc_purple_plus,
                                       domain = c(min_value_legend, max_value_legend, NA))# this is the value field
 
 # set the variable
-# var_name <- "Toxic <br> Releases*<br style='line-height:0.7;'><span style='font-size: 0.7em;'>(lb/acre)</span>" #if needed, includes subtitle with units
-# var_name <- "Toxic <br> Releases*<br style='line-height:0.7;'><span style='font-size: 0.7em;'>(lb/acre)</span> <br style='line-height:0.7;'><span style='font-size: 10px; font-style:italic; font-weight: normal;'>*color ramp uses log scale</span>" #if needed, includes subtitle with units
 var_name <- "Toxic Releases<br style='line-height:0.7;'><span style='font-size: 0.7em;'>(lb/acre)</span> <br style='line-height:0.7;'><span style='font-size: 10px; font-style:italic; font-weight: normal;'>color ramp uses log scale</span>" #if needed, includes subtitle with units
 
 labels <- sprintf(
@@ -132,12 +130,21 @@ labels <- sprintf(
 
 # map settings
 tract_map <- leaflet() %>%
+  # 1. Define panes (higher zIndex = drawn on top)
   leaflet::addMapPane(name = "polygons", zIndex = 410) %>%
-  leaflet::addMapPane(name = "maplabels", zIndex = 500) %>% # higher zIndex rendered on top
-  leaflet::addProviderTiles("CartoDB.VoyagerNoLabels") %>%
-  leaflet::addProviderTiles("CartoDB.VoyagerOnlyLabels",
-                            options = leaflet::leafletOptions(pane = "maplabels"),
-                            group = "Labels") %>%
+  leaflet::addMapPane(name = "maplabels", zIndex = 500) %>%
+  
+  # 2. Base map
+  leaflet::addProviderTiles("Esri.WorldGrayCanvas") %>%
+  
+  # 3. Assign reference labels to the top pane
+  leaflet::addTiles(
+    urlTemplate = "https://services.arcgisonline.com/arcgis/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}",
+    options = tileOptions(
+      maxNativeZoom = 16,
+      maxZoom = 19,
+      detectRetina = FALSE)) %>%
+  
   addPolygons(data=data_tract,
               fillColor =  psrc_palette(log10(1+data_tract$estimate)),
               # fillColor = psrc_palette(data_tract$estimate), #tract_data_plus_zero
@@ -147,16 +154,8 @@ tract_map <- leaflet() %>%
               group = var_name,
               # label = round(data_tract$estimate, digits=1),
               label = labels) %>%
-
+  
   # legends
-  
-  # addControl(
-  #   html = "<div style='background:white; padding:4px; font-size:10px; font-style:italic;'>
-  #             *Color ramp uses log scale
-  #           </div>",
-  #   position = "bottomright"
-  # ) %>% 
-  
   addLegend_decreasing(pal = psrc_palette,
                        values = c(min_value_legend, max_value_legend, NA),
                        position = "bottomright",
