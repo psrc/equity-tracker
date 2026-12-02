@@ -619,7 +619,7 @@ data_tract <- merge(data_tract, county_reg_data,
 base_dir <- 'Y:/Equity Indicators/tracker-webpage-content'
 theme_dir <- 'c-climate-change'
 ind_dir <- 'c01-flood-risk'
-file_name <- 'c01-flood-map-data'
+file_name <- 'c01-flood-risk-map-data'
 
 # save final data set as .rda
 save(data_tract, file = file.path(base_dir,
@@ -874,7 +874,7 @@ data_clean <- data_clean %>%
 Save final data set for charts (.rda)
 ```{r}
 # set folder structure
-file_name <- 'c01-flood-data'
+file_name <- 'c01-flood-risk-chart-data'
 
 # save final data set as .rda
 save(data_clean, file = file.path(base_dir,
