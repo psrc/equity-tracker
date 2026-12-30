@@ -11,6 +11,8 @@ output:
     toc: yes
     toc_depth: 6
     toc_float: yes
+editor_options: 
+  chunk_output_type: inline
 ---
 
 ```{r rmarkdown setup, include=FALSE}
@@ -45,7 +47,7 @@ library(here)
 ```
 
 ```{r, choose output type}
-output_type <- "word"
+# output_type <- "word"
 # output_type <- "html"
 ```
 
@@ -60,8 +62,8 @@ file_names <- list(base_dir = 'Y:/Equity Indicators/tracker-webpage-content',
                    line_chart_name = 'd01-life-expectancy-line')
 
 # set most recent year
-year <- "2022"
-years <- c(2012, 2017, 2022)
+year <- "2024"
+years <- c(2014, 2019, 2024)
 
 # set past version year - this will set organize archived files in Y drive
 past_year <- "2022"
@@ -97,6 +99,10 @@ To map data in this form, there should be a value corresponding to each census t
 
 # check data set
 str(data_tract)
+
+data_tract |> 
+  arrange(desc(variable_value)) |> 
+  print()
 ```
 
 
@@ -105,8 +111,8 @@ str(data_tract)
 source(here::here('data-visualization/equity-tracker-supplemental-script.R'))
 
 # check maximum value of data
-# summary(data_tract$variable_value) # max is 95.39, so rounding to 100 makes sense
-max_value <- 100 # this value will be the max value in the legend
+# summary(data_tract$variable_value) # max is 108.75, so rounding to 110 makes sense
+max_value <- 110 # this value will be the max value in the legend
 
 # set up palettes
 psrc_purple_plus<-c("#FFFFFF", "#FFFFFF", "#F6CEFC", psrc_colors$purples_inc)
@@ -129,30 +135,24 @@ labels <- sprintf(
         paste0("(",data_tract$county_name," County)"))) %>% 
   lapply(htmltools::HTML)
 
-# if the label required a prefix, for example a $, the code would look like this:
-# labels <- sprintf(
-#   "Census tract: <em>%s</em><br/><strong>%s</strong>", data_tract$geoid20, # the code in <> makes the geoid value italic
-#   paste("$",
-#         prettyNum((round(data_tract$variable_value, digits=-2)),
-#                   big.mark = ","))) %>%
-#   lapply(htmltools::HTML)
-
-# if the label required a suffix instead of a prefix, for example a %, the code would look like this:
-# labels <- sprintf(
-#   "Census tract: <em>%s</em><br/><strong>%s</strong>", data_tract$geoid20,
-#   paste(prettyNum((round(data_tract$variable_value, digits=2)), #the digits would probably be 2 for %
-#               big.mark = ","), #this wouldn't be necessary to include for %s    
-#         '%')) %>%
-#   lapply(htmltools::HTML)
 
 # map settings
 tract_map <- leaflet() %>%
+  # 1. Define panes (higher zIndex = drawn on top)
   leaflet::addMapPane(name = "polygons", zIndex = 410) %>%
-  leaflet::addMapPane(name = "maplabels", zIndex = 500) %>% # higher zIndex rendered on top
-  leaflet::addProviderTiles("CartoDB.VoyagerNoLabels") %>%
-  leaflet::addProviderTiles("CartoDB.VoyagerOnlyLabels",
-                            options = leaflet::leafletOptions(pane = "maplabels"),
-                            group = "Labels") %>%
+  leaflet::addMapPane(name = "maplabels", zIndex = 500) %>%
+  
+  # 2. Base map
+  leaflet::addProviderTiles("Esri.WorldGrayCanvas") %>%
+  
+  # 3. Assign reference labels to the top pane
+  leaflet::addTiles(
+    urlTemplate = "https://services.arcgisonline.com/arcgis/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}",
+    options = tileOptions(
+      maxNativeZoom = 16,
+      maxZoom = 19,
+      detectRetina = FALSE)) %>%
+  
   addPolygons(data=data_tract,
               fillColor = psrc_palette(data_tract$variable_value), #tract_data_plus_zero
               stroke=FALSE, 
@@ -187,7 +187,7 @@ tract_map %<>% htmlwidgets::prependContent(html_fix)
 # print map
 tract_map
 ```
-Source(s): Washington State Department of Health, 2018-2022 Washington Tracking Network, Life Expectancy at Birth; U.S. Census Bureau, Geography Division 2020 TIGER/Line Shapefiles
+Source(s): Washington State Department of Health, 2020-2024 Washington Tracking Network, Life Expectancy at Birth; U.S. Census Bureau, Geography Division 2020 TIGER/Line Shapefiles
 ```{r generate tract map html, include=FALSE}
 # to save html visual to folder, you must create an 'webpage-html-outputs' folder within each indicator sub-folder: Y:\Equity Indicators\tracker-webpage-content\f-economy\f01-median-income\webpage-html-outputs
   
@@ -211,28 +211,32 @@ data <- data_tract %>%
 # calculate call out information
 sort <- data %>% 
   dplyr::arrange(desc(variable_value))
-# 3 highest: 53053072801 (DuPont) Pierce (99.40), 53033007101 (Uptown Seattle) King (96.63), 53033022803 (Redmond) King (95.82)
+# 3 highest: 53035080800 (Bremerton) Kitsap (108.75), 53033007101 (Uptown Seattle) King (101.41), 53033032331 (Redmond) King (99.54)
 
 sort <- data %>% 
   dplyr::arrange(variable_value)
-# lowest by county: 53053061900 (South End, Tacoma) Pierce (68.43), 53033005303 (UW) King (68.51), 53033031101 (Auburn, south of SR18) King (71.65), 53061940002 (Tulalip Reservation) Snohomish (69.97), 53035081100 (Charleston, Bremerton) kitsap (73.16)
+# lowest by county: 53033005303 (UW) King (63.48), 53053072907 (Joint Base Lewis-McChord) Pierce (68.75), 53053940007 (Eastside of Tacoma) Pierce (69.06), 53053063301 (Eastside of Tacoma) Pierce (69.75), 53033005307 (University District) King (69.89)
 
-# difference between highest and lowest
-99.40-68.43=30.97
+# difference between highest and lowest (data callout #3)
+# 108.75-63.48=45.27
+
+filter <- data |> 
+  select(County.Name, cnty_estimate) |> 
+  distinct(County.Name, .keep_all = TRUE)
 ```
 
-1. 80 years: The region's average life expectancy
-2. 78.6 years: The regional life expectancy of communities with high concentrations of people of color, compared to 80.8 in communities with low concentrations, a difference of 2.2 years
-3. 30 years: The difference in the number of years between those living in the census tracts with the highest and lowest life expectancy
+1. 80.7 years: Regional average life expectancy
+2. 79.5 years: The regional life expectancy of communities with high concentrations of people of color, compared to 81.3 in communities with low concentrations, a difference of 1.8 years
+3. 45.3 years: The difference in the number of years between those living in the census tracts with the highest and lowest life expectancy
 
 \
 
 #### Insights & Analysis
 
-* King County has the highest life expectancy (80.8 years), followed by Kitsap (80.6 years), Snohomish (79.8 years), and Pierce (78.2 years).
-* There is a 2.6 year difference between life expectancy in King and Pierce counties, counties with the highest and lowest countywide averages, respectively.
-* Communities with the highest life expectancy are in DuPont, Pierce County (99.4 years); the Uptown neighborhood in Seattle, King County (96.6 years); Redmond, King County (95.8 years).
-* Among the communities with the lowest life expectancy are the South End neighborhood in Tacoma, Pierce County (68.4 years); Auburn, King County (71.7 years); Tulalip Reservation, Snohomish County (70.0 years); the Charleston neighborhood in Bremerton, Kitsap County (73.2 years).
+* King County has the highest life expectancy (81.7 years), followed by Kitsap (80.4 years), Snohomish (80.3 years), and Pierce (78.6 years).
+* There is a 3.1 year difference between life expectancy in King and Pierce counties, counties with the highest and lowest countywide averages, respectively.
+* Communities with the highest life expectancy are in Bremerton, Kitsap County (108.8 years); the Uptown neighborhood in Seattle, King County (101.4 years); Redmond, King County (99.5 years). The two tracts with highest life expectancies (above 100 years) have wide confidence intervals above 25 years, indicating greater uncertainty.
+* Among the communities with the lowest life expectancy are the UW campus and University District in Seattle, King County (63.5 and 69.9 years); Joint Base Lewis-McChord (including Fort Lewis and North Fort Lewis) in Pierce County (68.8 years); the Eastside neighborhood in Tacoma, Pierce County (69.8 and 69.8 years). The two tracts with the lowest life expectancies (below 69 years) have wide confidence intervals above 20 years, indicating greater uncertainty.
 
 \
 \
@@ -280,7 +284,7 @@ num_colors = 5
 color_rev = FALSE
 title = "Life Expectancy by Community"
 subtitle = "Number of years a newborn can be expected to live based on current conditions"
-source = "Washington State Department of Health, 2018-2022 Washington Tracking Network, Life Expectancy at Birth; U.S. Census Bureau, 2018-2022 American Community Survey 5-Year Estimates, Tables B02001, C17002, B22010, B11005, B11007, C16002"
+source = "Washington State Department of Health, 2020-2024 Washington Tracking Network, Life Expectancy at Birth; U.S. Census Bureau, 2020-2024 American Community Survey 5-Year Estimates, Tables B02001, C17002, B22010, B11005, B11007, C16002"
 
 column_chart <- equity_tracker_column_facet(df = df,
                                             geo = geo,
@@ -373,20 +377,19 @@ filter <- data_clean_column %>%
   filter(county=="Region",
          equity_group=="poc_quintile")
 
-# region low quintile poc households: 80.75294	
-# region high quintile poc households: 78.58048
-# 80.75294-78.58048=2.17246
+# region low quintile poc households: 81.34091	
+# region high quintile poc households: 79.51294
+# 81.34091-79.51294=1.82797 > 1.8
 
 filter <- data_clean_column %>% 
   filter(equity_group=="income_quintile",
          quintile=="Low"|
-           quintile=="High",
-         county!="Region")
-
-# king low-high quintile low income households: 82.30115-	77.81201=4.48914
-# kitsap low-high quintile low income households: 83.36568-78.39460=4.97108
-# pierce low-high quintile low income households: 81.40780-75.06289=6.34491
-# snohomish low-high quintile low income households: 81.37299-78.03709=3.3359
+           quintile=="High")
+# region low-high quintile low income households: 83.42981-77.56789=5.86192 > 5.8
+# king low-high quintile low income households: 84.18041-	78.38970=5.79071 > 5.8
+# kitsap low-high quintile low income households: 83.21316-77.28169=5.93147 > 5.9
+# pierce low-high quintile low income households: 81.39714-76.27108=5.12606 > 5.1
+# snohomish low-high quintile low income households: 82.81742-77.97199=4.84543 > 4.8
 
 filter <- data_clean_column %>% 
   filter(equity_group=="lep_quintile",
@@ -394,49 +397,30 @@ filter <- data_clean_column %>%
            quintile=="High",
          county!="Region")
 
-# king dif bt high/low quintiles for lep: 82.61406-79.57669=3.03737
-# kitsap dif bt high/low quintiles for lep: 80.75554-79.68579=1.06975
-# pierce dif bt high/low quintiles for lep: 79.19723-76.27642=2.92081
-# snohomish dif bt high/low quintiles for lep: 79.25054-78.99658=0.25396
+# king low-high quintile lep: 83.00976-80.27374=2.73602 > 2.7
+# kitsap low-high quintile lep: 81.30340-80.62587=0.67753 > 0.7
+# pierce low-high quintile lep: 78.99662-77.59685=1.39977 > 1.4
+# snohomish low-high quintile lep: 80.09932-79.65073=0.44859 > 0.4
 
 
 filter <- data_clean_column %>% 
   filter(equity_group=="disability_quintile",
          quintile=="Low"|
            quintile=="High")
-# region dif bt low/high quintiles for disability: 81.42043-77.88053=3.5399
-
-filter <- data_clean_column %>% 
-  filter(county!="Region",
-         equity_group=="youth_quintile",
-         quintile=="Low"|
-           quintile=="High")
-# king dif bt high/low quintiles for income: 80.94906-79.57012=1.37894
-# kitsap dif bt high/low quintiles for income: 81.29869-80.12047=1.17822
-# pierce dif bt high/low quintiles for income: 78.64674-78.50646=0.14028
-# snohomish dif bt high/low quintiles for income: 81.13082-79.70847=1.42235
-
-
-filter <- data_clean_column %>% 
-  filter(equity_group=="income_quintile",
-         quintile=="Low"|
-           quintile=="High")
-
-# region dif bt high/low quintiles for income: 81.99937-77.20026=4.79911
-# king dif bt high/low quintiles for income: 82.30115-77.81201=4.48914
-# kitsap dif bt high/low quintiles for income: 83.36568-78.39460=4.97108
-# pierce dif bt high/low quintiles for income: 81.40780-75.06289=6.34491
-# snohomish dif bt high/low quintiles for income: 81.37299-78.03709=3.3359
+# region low-high quintile disability: 83.76240-77.62874=6.13366 > 6.2
+# king low-high quintile disability: 84.17680-78.65983=5.51697
+# kitsap low-high quintile disability: 83.46685-78.81802=4.64883
+# pierce low-high quintile disability: 81.14853-75.59576=5.55277
+# snohomish low-high quintile disability: 82.10746-78.00943=4.09803
 ```
 \
 
 #### Insights & Analysis
 
-* Communities with high concentrations of households with lower income have lower life expectancy than those with low concentrations; the smallest difference is in Snohomish County (3.3 years) and the largest difference is in Pierce County (6.3 years).
-* The life expectancy of communities with high concentrations of households with limited English proficiency is lower in all counties - ranging from Pierce (76.3 years), with the lowest life expectancy, to Kitsap (79.7 years), with the highest life expectancy.
-* Regionally, communities with higher concentrations of people with disabilities have lower life expectancies than those without disabilities by 3.5 years.
-* Communities with high concentrations of households with youth have life expectancies 1.4 years longer than households without youth in 3 of the counties: King, Kitsap, and Snohomish. The difference in Pierce County is almost negligible (0.1 year).
-* The life expectancy of communities with high concentrations of households with lower income is shortest in Pierce County at 75.1 years- 2.1 fewer years than the regional average for communities with high concentrations of households with lower income (77.2 years).
+* Communities with high concentrations of households with lower income have lower life expectancy than those with low concentrations; the smallest difference is in Snohomish County (4.8 years) and the largest difference is in Kitsap County (5.9 years).
+* The life expectancy of communities with high concentrations of households with limited English proficiency is lower in all counties - ranging from Pierce (77.6 years), with the lowest life expectancy, to Kitsap (80.6 years), with the highest life expectancy. 
+* The life expectancy gap between communities with high concentrations and low concentrations of households with limited English proficiency is biggest in King County (2.7 years) and smallest in Snohomish County (0.4 years).
+* Regionally, communities with higher concentrations of people with disabilities have lower life expectancies than those without disabilities by 6.2 years.
 
 \
 \
@@ -454,7 +438,7 @@ filter <- data_clean_column %>%
 ```{r insert nulls for line chart, include=FALSE}
 
 # insert null records ----
-standard_base_year <- 2012 # earliest data year
+standard_base_year <- 2014 # earliest data year
 
 ## main table
 df_base <- data_clean %>% 
@@ -509,8 +493,8 @@ y_min = 50
 y_max = 90
 color = "blues"
 title = "Life Expectancy Trend by Community"
-subtitle = "Number of years a newborn can be expected to live based on current conditions, in 5-year spans between 2012 and 2022"
-source = "Washington State Department of Health, 2008-2012, 2012-2017, 2018-2022 Washington Tracking Network, Life Expectancy at Birth; U.S. Census Bureau, 2008-2012, 2012-2017, 2018-2022 American Community Survey 5-Year Estimates, Tables B02001, C17002, B22010, B11005, B11007, C16002"
+subtitle = "Number of years a newborn can be expected to live based on current conditions, in 5-year spans between 2014 and 2024"
+source = "Washington State Department of Health, 2010-2014, 2015-2019, 2020-2024 Washington Tracking Network, Life Expectancy at Birth; U.S. Census Bureau, 2010-2014, 2015-2019, 2020-2024 American Community Survey 5-Year Estimates, Tables B02001, C17002, B22010, B11005, B11007, C16002"
 
 line_chart <- equity_tracker_line_facet(df = df,
                                         geo = geo,
@@ -604,92 +588,77 @@ if (output_type == "html") {
 filter <- data_clean %>% 
   filter(county=="Region",
          equity_group=="poc_quintile",
+         data_year=="2014" |
+           data_year=="2024",
          quintile=="Low" | 
-           quintile=="High",
-         data_year=="2012" |
-           data_year=="2022")
+           quintile=="High")
 
-# 2010 region low quintile poc households: 80.54142	
-# 2010 region high quintile poc households: 76.64042
-# 80.54142-76.64042=3.901
-# 2020 region low quintile poc households: 81.19030
-# 2020 region high quintile poc households: 76.67422
-# 81.19030-76.67422=4.51608
-# ((4.51608-3.901)/(3.901))*100: 15.8% change
+# 2014 region low-high quintile poc households: 80.00819-77.34222 = 2.66597 > 2.7
+# 2024 region low-high quintile poc households: 81.34091-79.51294 = 1.82797 > 1.8
+# ((1.82797-2.66597)/(2.66597))*100: -31.43321% change
+# ((1.8-2.7)/(2.7))*100: -33.333% change
 
 filter <- data_clean %>% 
   filter(county=="Snohomish",
          equity_group=="income_quintile",
          quintile=="Low" | 
            quintile=="High",
-         data_year=="2012" |
-           data_year=="2022")
+         data_year=="2014" |
+           data_year=="2024")
 
-# 2012 king low-high quintile income: 79.07988-74.11040=4.96948	
-# 2022 king low-high quintile income: 82.30115-77.81201=4.48914
-# 4.96948-4.48914=0.48034
-# 2012 kitsap low-high quintile income: 78.34657-63.55216=14.79441
-# 2022 kitsap low-high quintile income: 83.36568-78.39460=4.97108
-# 14.79441-4.97108=9.82333
-# 2012 pierce low-high quintile income: 79.83607-68.12831=11.70776
-# 2022 pierce low-high quintile income: 81.40780-75.06289=6.34491
-# 11.70776-6.34491=5.36286
-# 2012 snohomish low-high quintile income: 79.68945-78.47776=1.21169
-# 2022 snohomish low-high quintile income: 81.37299-78.03709=3.3359
-# 1.21169-3.3359=-2.12421
+# region: 2014 low-high low income: 80.69507-74.44017=6.2549 > 6.3
+# region: 2024 low-high low income: 83.42981-77.56789=5.86192 > 5.8
+# region: ((5.86192-6.2549)/6.2549)*100=-6.282754% 
+# region: ((5.8-6.3)/6.3)*100=-7.936508%
+# king: 2014 low-high low income: 81.18024-77.17974= 4.0005 > 3.9
+# king: 2024 low-high low income: 84.18041-78.38970=5.79071 > 5.8
+# king: 5.8-3.9=1.9
+# kitsap: 2014 low-high low income: 79.35080-64.22790= 15.1229 > 15.2
+# kitsap: 2024 low-high low income: 83.21316-77.28169=5.93147 > 5.9
+# kitsap: 5.9-15.2=-9.3
+# pierce: 2014 low-high low income: 79.93319-67.74395= 12.18924 >12.2
+# pierce: 2024 low-high low income: 81.39714-76.27108=5.12606 > 5.1
+# pierce: 5.1-12.2=-7.1
+# snohomish: 2014 low-high low income: 79.01407-78.83641= 0.17766 > 0.2
+# snohomish: 2024 low-high low income: 82.81742-77.97199=4.84543 > 4.8
+# snohomish: 4.8-0.2= 4.6
 
 filter <- data_clean %>% 
-  filter(county!="Region",
+  filter(#county!="Region",
          equity_group=="lep_quintile", 
          quintile=="High",
-         data_year=="2022")
+         data_year=="2024" |
+           data_year=="2019")
+# region 2024-2019: 79.94141-77.08826=2.85315 > 2.8
+# king: 80.27374-76.16870=4.10504 > 4.1
+# kitsap: 80.62587-81.18318=-0.55731 > -0.5
+# pierce: 77.59685-72.06611=5.53074 > 5.5
+# snohomish: 79.65073-80.44406=-0.79333 > -0.7
 
-
-filter <- data_clean %>% 
-  filter(county=="Region",
-         equity_group=="poc_quintile",
-         quintile=="Low" | 
-           quintile=="High",
-         data_year=="2012" |
-           data_year=="2022")
-# 2012 low-high poc: 80.25792-77.01544=3.24248
-# 2022 low-high poc: 80.75294-78.58048=2.17246
-# ((2.17246-3.24248)/3.24248)*100=-33%
-
-filter <- data_clean %>% 
-  filter(county=="Region",
-         equity_group=="income_quintile",
-         quintile=="Low" | 
-           quintile=="High",
-         data_year=="2012" |
-           data_year=="2022")
-
-# 2012 low-high low income: 79.28106-72.72990=6.55116
-# 2022 low-high low income: 81.99937-77.20026=4.79911
-# ((4.79911-6.55116)/6.55116)*100=-26.74412%
 
 filter <- data_clean %>% 
   filter(county=="Region",
          equity_group=="disability_quintile",
          quintile=="Low" | 
            quintile=="High",
-         data_year=="2012" |
-           data_year=="2022")
+         data_year=="2014" |
+           data_year=="2024")
 
-# 2012 low-high dis: 76.94577-77.51709=-0.57132
-# 2022 low-high dis: 81.42043-77.88053=3.5399
-# ((3.5399--0.57132)/0.57132)*100=719.6%
+# 2014 low-high dis: 78.72823-78.42638=0.30185 > 0.3
+# 2024 low-high dis: 83.76240-77.62874=6.13366 > 6.2
+# ((6.13366-0.30185)/0.30185)*100=719.6%
+
 ```
 \
 
 #### Insights & Analysis
 
-* Snohomish County is the only county in the region where the life expectancy of communities with high concentrations of people of color is similar to or slightly higher than the life expectancy of communities with low concentrations of people of color, a trend consistent over most of the past decade.
-* The life expectancy gaps between areas with high and low concentrations of households with lower income decreased in King (-0.5 years), Kitsap (-9.8 years), and Pierce (-5.4 years) counties between 2012 and 2022. In Snohomish County the gap increased from 1.2 years in 2012 to 3.3 years in 2022.
-* The 2022 life expectancy of communities with high concentrations of households with limited English proficiency is shortest in Pierce County (76.3 years), compared to Kitsap (79.7 years), King (79.6 years), and Snohomish (79 years).
-* The regional life expectancy gap is 2.2 years between communities with high and low concentrations of people of color in 2022, a 33% smaller gap than in 2012.
-* The regional life expectancy gap decreased 27% between areas with high and low concentrations of households with lower income between 2012 and 2022.
-*  In 2022, communities with high concentrations of individuals with a disability had a lower life expectancy (77.9 years) than communities with low concentrations of individuals without a disability (81.4 years). 
+* The regional life expectancy gap is 1.8 years between communities with high and low concentrations of people of color in 2024, a 33.3% smaller gap than in 2014.
+* Snohomish County is the only county in the region where the life expectancy of communities with high concentrations of people of color is slightly higher than the life expectancy of communities with low concentrations of people of color, a trend consistent over most of the past decade.
+* The regional life expectancy gap decreased 7.9% between areas with high and low concentrations of households with lower income between 2014 and 2024.
+* The life expectancy gaps between areas with high and low concentrations of households with lower income increased in Snohomish (4.6 years) and King (1.9 years) counties, while it decreased in Kitsap (-9.3 years) and Pierce (-7.1 years) counties between 2014 and 2024. 
+* The regional life expectancy of communities with high concentrations of households with limited English proficiency increased between 2019 and 2024 by 2.8 years. It increased in Pierce (5.5 years) and King (4.1 years) counties, but slightly decreased in Snohomish (-0.7 years) and Kitsap (-0.5 years) counties.
+*  In 2024, communities with high concentrations of individuals with a disability had a lower life expectancy (77.6 years) than communities with low concentrations of individuals with a disability (83.8 years) - this 6.2 year gap greatly increased over time from 0.3 years in 2014. 
 
 \
 \
